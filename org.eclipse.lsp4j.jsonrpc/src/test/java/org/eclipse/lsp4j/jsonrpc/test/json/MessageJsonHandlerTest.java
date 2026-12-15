@@ -914,6 +914,45 @@ public class MessageJsonHandlerTest {
 	}
 
 	@Test
+	public void testUnwrapArray_ParamsBeforeMethod_JsonRpc2_0() {
+		MessageJsonHandler handler = createSimpleRequestHandler(String.class, new TypeToken<List<Boolean>>() {
+		}.getType());
+
+		var request = "{\n"
+				+ "  \"jsonrpc\": \"2.0\",\n"
+				+ "  \"id\": 1,\n"
+				+ "  \"params\": [\n"
+				+ "    [\n"
+				+ "      true, false\n"
+				+ "    ]\n"
+				+ "  ],\n"
+				+ "  \"method\": \"testMethod\"\n"
+				+ "}";
+		RequestMessage message = (RequestMessage) handler.parseMessage(request);
+
+		// Check parse - unwrap array, as when the method comes before the params
+		assertEquals(List.of(true, false), message.getParams());
+	}
+
+	@Test
+	public void testUnwrapPrimitive_ParamsBeforeMethod_JsonRpc2_0() {
+		MessageJsonHandler handler = createSimpleRequestHandler(String.class, String.class);
+
+		var request = "{\n"
+				+ "  \"jsonrpc\": \"2.0\",\n"
+				+ "  \"id\": 1,\n"
+				+ "  \"params\": [\n"
+				+ "      \"param\"\n"
+				+ "  ],\n"
+				+ "  \"method\": \"testMethod\"\n"
+				+ "}";
+		RequestMessage message = (RequestMessage) handler.parseMessage(request);
+
+		// Check parse - unwrap primitive, as when the method comes before the params
+		assertEquals("param", message.getParams());
+	}
+
+	@Test
 	public void testWrapMultipleParams_JsonRpc2_0() {
 		MessageJsonHandler handler = createSimpleRequestHandler(String.class, Boolean.class, String.class);
 

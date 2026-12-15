@@ -22,6 +22,7 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.List;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -127,6 +128,80 @@ public class IntegrationTest {
 		public CompletableFuture<MyParam> askClient(MyParam param) {
 			return CompletableFuture.completedFuture(param);
 		}
+	}
+
+	public interface ListServer {
+		@JsonRequest
+		CompletableFuture<List<String>> echoList(List<String> list);
+
+		@JsonRequest
+		CompletableFuture<Object> echoObject(Object object);
+	}
+
+	public static class ListServerImpl implements ListServer {
+		@Override
+		public CompletableFuture<List<String>> echoList(List<String> list) {
+			return CompletableFuture.completedFuture(list);
+		}
+
+		@Override
+		public CompletableFuture<Object> echoObject(Object object) {
+			return CompletableFuture.completedFuture(object);
+		}
+	}
+
+	@Test
+	public void testSingleListParameter() throws Exception {
+		// create client side
+		PipedInputStream in = new PipedInputStream();
+		PipedOutputStream out = new PipedOutputStream();
+		PipedInputStream in2 = new PipedInputStream();
+		PipedOutputStream out2 = new PipedOutputStream();
+
+		in.connect(out2);
+		out.connect(in2);
+
+		Launcher<ListServer> clientSideLauncher = Launcher.createLauncher(new Object(), ListServer.class, in, out);
+
+		// create server side
+		Launcher<MyClient> serverSideLauncher = Launcher.createLauncher(new ListServerImpl(), MyClient.class, in2, out2);
+
+		clientSideLauncher.startListening();
+		serverSideLauncher.startListening();
+
+		// A single parameter whose value is a list, which the client sends in an array of its own, gets the list
+		ListServer server = clientSideLauncher.getRemoteProxy();
+		Assert.assertEquals(List.of("a", "b"), server.echoList(List.of("a", "b")).get(TIMEOUT, TimeUnit.MILLISECONDS));
+		Assert.assertEquals(List.of("a"), server.echoList(List.of("a")).get(TIMEOUT, TimeUnit.MILLISECONDS));
+		Assert.assertEquals(List.of("a", "b"), server.echoObject(List.of("a", "b")).get(TIMEOUT, TimeUnit.MILLISECONDS));
+	}
+
+	@Test
+	public void testSingleListParameterBeforeOrAfterMethod() throws Exception {
+		// create client messages
+		String methodFirst = "{\"jsonrpc\": \"2.0\",\n"
+				+ "\"id\": 1,\n"
+				+ "\"method\": \"echoList\",\n"
+				+ "\"params\": [[\"a\", \"b\"]]\n"
+				+ "}";
+		String paramsFirst = "{\"jsonrpc\": \"2.0\",\n"
+				+ "\"id\": 2,\n"
+				+ "\"params\": [[\"a\", \"b\"]],\n"
+				+ "\"method\": \"echoList\"\n"
+				+ "}";
+		String clientMessages = getHeader(methodFirst.getBytes().length) + methodFirst
+				+ getHeader(paramsFirst.getBytes().length) + paramsFirst;
+
+		// create server side
+		ByteArrayInputStream in = new ByteArrayInputStream(clientMessages.getBytes());
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		Launcher<MyClient> serverSideLauncher = Launcher.createLauncher(new ListServerImpl(), MyClient.class, in, out);
+		serverSideLauncher.startListening().get(TIMEOUT, TimeUnit.MILLISECONDS);
+
+		String response1 = "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":[\"a\",\"b\"]}";
+		String response2 = "{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":[\"a\",\"b\"]}";
+		Assert.assertEquals(getHeader(response1.length()) + response1 + getHeader(response2.length()) + response2,
+				out.toString());
 	}
 
 	@Test
