@@ -101,7 +101,10 @@ public class GenericEndpoint implements Endpoint {
 			}
 			return NO_ARGUMENTS;
 		}
-		if (arg instanceof List<?>) {
+		// A single parameter which can hold a list, such as a List or an Object, gets the list itself: JsonRPC 2.0
+		// sends it by position, in an array of its own, which MessageTypeAdapter unwraps (#553)
+		boolean isSingleListParameter = parameterCount == 1 && method.getParameterTypes()[0].isInstance(arg);
+		if (arg instanceof List<?> && !isSingleListParameter) {
 			final var arguments = (List<?>) arg;
 			int argumentCount = arguments.size();
 			if (argumentCount == parameterCount) {

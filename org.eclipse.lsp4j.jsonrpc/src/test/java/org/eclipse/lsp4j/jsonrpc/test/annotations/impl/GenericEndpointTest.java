@@ -12,6 +12,7 @@
 package org.eclipse.lsp4j.jsonrpc.test.annotations.impl;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Predicate;
 import java.util.logging.Level;
@@ -230,6 +231,29 @@ public class GenericEndpointTest {
 		testSingleParams(Arrays.asList("foo", "bar"), "foo", m -> m.contains("Unexpected params 'bar'"));
 	}
 	
+	@Test
+	public void testSingleListParam() throws Exception {
+		GenericEndpoint endpoint = new GenericEndpoint(new Object() {
+
+			@JsonRequest
+			public CompletableFuture<List<String>> getListValue(List<String> listValue) {
+				return CompletableFuture.completedFuture(listValue);
+			}
+
+			@JsonRequest
+			public CompletableFuture<Object> getObjectValue(Object objectValue) {
+				return CompletableFuture.completedFuture(objectValue);
+			}
+
+		});
+
+		// A single parameter which can hold a list gets the list, rather than its elements as the parameters
+		Assert.assertEquals(List.of("foo", "bar"), endpoint.request("getListValue", List.of("foo", "bar")).get());
+		Assert.assertEquals(List.of("foo"), endpoint.request("getListValue", List.of("foo")).get());
+		Assert.assertEquals(List.of(), endpoint.request("getListValue", List.of()).get());
+		Assert.assertEquals(List.of("foo", "bar"), endpoint.request("getObjectValue", List.of("foo", "bar")).get());
+	}
+
 	protected void testSingleParams(Object params, String expectedString) throws Exception {
 		this.testSingleParams(params, expectedString, null);
 	}

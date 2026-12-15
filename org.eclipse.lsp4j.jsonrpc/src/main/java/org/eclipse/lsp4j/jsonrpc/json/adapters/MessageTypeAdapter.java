@@ -374,6 +374,10 @@ public class MessageTypeAdapter extends TypeAdapter<Message> {
 		final var rawParams = (JsonElement) params;
 		Type[] parameterTypes = getParameterTypes(method);
 		if (parameterTypes.length == 1) {
+			// Unwrap a single parameter sent by position, as parseParams(JsonReader, String) does
+			if (rawParams.isJsonArray() && rawParams.getAsJsonArray().size() == 1) {
+				return fromJson(rawParams.getAsJsonArray().get(0), parameterTypes[0]);
+			}
 			return fromJson(rawParams, parameterTypes[0]);
 		}
 		if (parameterTypes.length > 1 && rawParams instanceof JsonArray) {
